@@ -1,5 +1,5 @@
 // Plotweaver — точка входа расширения.
-//
+// 
 // Три точки входа в панели настроек расширений (плюс дублирующие пункты
 // в волшебной палочке):
 //   - "Открыть Plotweaver" -> опросник-конструктор промта
@@ -8,8 +8,33 @@
 
 import { openNotebook, openQuestionnaire } from './ui.js';
 import { openAlter } from './alter.js';
+import { getPagesStore } from './settings.js';
 
 const EXTENSION_NAME = 'Plotweaver';
+
+/**
+ * Read-only мост для Cue. Каждый вызов возвращает новые простые объекты,
+ * поэтому Cue не может изменить страницы блокнота через этот API.
+ */
+function registerCueBridge() {
+    window.plotweaverCueBridge = Object.freeze({
+        getPlotPages() {
+            try {
+                return getPagesStore().pages
+                    .filter((page) => page && page.kind !== 'persona')
+                    .map((page) => ({
+                        id: String(page.id || ''),
+                        title: String(page.title || 'Черновик'),
+                        text: String(page.text || ''),
+                        notes: String(page.notes || ''),
+                    }));
+            } catch (error) {
+                console.warn('[Plotweaver] не удалось отдать страницы Cue:', error);
+                return [];
+            }
+        },
+    });
+}
 
 /**
  * Добавляет в панель настроек расширений блок с тремя кнопками-модулями.
@@ -74,6 +99,7 @@ function mountWandMenuEntry() {
 }
 
 jQuery(async () => {
+    registerCueBridge();
     mountSettingsEntry();
     mountWandMenuEntry();
     console.log(`[${EXTENSION_NAME}] расширение загружено`);
